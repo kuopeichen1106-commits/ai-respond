@@ -1,0 +1,736 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Gemini AI 語音聊天機器人</title>
+  <style>
+    :root {
+      --bg-color: #f4f6f9;
+      --chat-bg: #ffffff;
+      --primary-color: #2563eb;
+      --primary-hover: #1d4ed8;
+      --user-msg-bg: #2563eb;
+      --user-msg-text: #ffffff;
+      --ai-msg-bg: #f1f5f9;
+      --ai-msg-text: #1e293b;
+      --border-color: #e2e8f0;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, "Noto Sans TC", sans-serif;
+    }
+
+    body {
+      background-color: var(--bg-color);
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      height: 100vh;
+      color: #334155;
+    }
+
+    /* 主容器 */
+    .app-container {
+      width: 100%;
+      max-width: 800px;
+      height: 92vh;
+      background: var(--chat-bg);
+      border-radius: 16px;
+      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.08);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      position: relative;
+    }
+
+    /* 頂部導覽列 */
+    header {
+      padding: 16px 24px;
+      background: #ffffff;
+      border-bottom: 1px solid var(--border-color);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .header-title {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 1.15rem;
+      font-weight: 600;
+      color: #0f172a;
+    }
+
+    .header-controls {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    /* 狀態燈號 */
+    .status-indicator {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.85rem;
+      color: #64748b;
+      background: #f8fafc;
+      padding: 6px 12px;
+      border-radius: 20px;
+      border: 1px solid var(--border-color);
+    }
+
+    .status-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background-color: #94a3b8; /* 預設灰色：未測試 */
+      transition: all 0.3s ease;
+    }
+
+    .status-dot.connected {
+      background-color: #22c55e; /* 綠色：連線成功 */
+      box-shadow: 0 0 8px rgba(34, 197, 94, 0.6);
+    }
+
+    .status-dot.error {
+      background-color: #ef4444; /* 紅色：連線失敗 */
+      box-shadow: 0 0 8px rgba(239, 68, 68, 0.6);
+    }
+
+    .status-dot.testing {
+      background-color: #eab308; /* 黃色：測試中 */
+      animation: pulse 1s infinite;
+    }
+
+    /* 齒輪按鈕 */
+    .settings-btn {
+      background: none;
+      border: none;
+      cursor: pointer;
+      padding: 8px;
+      border-radius: 50%;
+      color: #475569;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: background 0.2s, transform 0.3s;
+    }
+
+    .settings-btn:hover {
+      background: #f1f5f9;
+      color: #0f172a;
+      transform: rotate(45deg);
+    }
+
+    /* 對話訊息區 */
+    .chat-box {
+      flex: 1;
+      padding: 24px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .message {
+      max-width: 80%;
+      padding: 12px 16px;
+      border-radius: 14px;
+      line-height: 1.6;
+      font-size: 0.95rem;
+      word-wrap: break-word;
+      white-space: pre-wrap;
+    }
+
+    .message.user {
+      align-self: flex-end;
+      background-color: var(--user-msg-bg);
+      color: var(--user-msg-text);
+      border-bottom-right-radius: 4px;
+    }
+
+    .message.ai {
+      align-self: flex-start;
+      background-color: var(--ai-msg-bg);
+      color: var(--ai-msg-text);
+      border-bottom-left-radius: 4px;
+    }
+
+    .message.system {
+      align-self: center;
+      background-color: #fef3c7;
+      color: #92400e;
+      font-size: 0.85rem;
+      padding: 8px 16px;
+      border-radius: 20px;
+    }
+
+    /* 底部輸入區 */
+    .input-area {
+      padding: 16px 24px;
+      background: #ffffff;
+      border-top: 1px solid var(--border-color);
+      display: flex;
+      align-items: flex-end;
+      gap: 10px;
+    }
+
+    textarea {
+      flex: 1;
+      border: 1px solid var(--border-color);
+      border-radius: 12px;
+      padding: 12px 14px;
+      font-size: 0.95rem;
+      resize: none;
+      max-height: 120px;
+      min-height: 46px;
+      outline: none;
+      line-height: 1.4;
+      transition: border-color 0.2s;
+    }
+
+    textarea:focus {
+      border-color: var(--primary-color);
+    }
+
+    .icon-btn {
+      width: 46px;
+      height: 46px;
+      border-radius: 12px;
+      border: none;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: all 0.2s;
+      flex-shrink: 0;
+    }
+
+    /* 語音按鈕 */
+    .mic-btn {
+      background-color: #f1f5f9;
+      color: #475569;
+    }
+
+    .mic-btn:hover {
+      background-color: #e2e8f0;
+    }
+
+    .mic-btn.recording {
+      background-color: #fee2e2;
+      color: #ef4444;
+      animation: pulse 1.2s infinite;
+    }
+
+    /* 發送按鈕 */
+    .send-btn {
+      background-color: var(--primary-color);
+      color: white;
+    }
+
+    .send-btn:hover {
+      background-color: var(--primary-hover);
+    }
+
+    .send-btn:disabled {
+      background-color: #94a3b8;
+      cursor: not-allowed;
+    }
+
+    /* 設定彈出視窗 (Modal) */
+    .modal-overlay {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background: rgba(15, 23, 42, 0.5);
+      display: none;
+      justify-content: center;
+      align-items: center;
+      z-index: 100;
+      backdrop-filter: blur(2px);
+    }
+
+    .modal-overlay.active {
+      display: flex;
+    }
+
+    .modal {
+      background: white;
+      width: 90%;
+      max-width: 440px;
+      border-radius: 16px;
+      padding: 24px;
+      box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1);
+    }
+
+    .modal-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 20px;
+    }
+
+    .modal-header h2 {
+      font-size: 1.2rem;
+      color: #0f172a;
+    }
+
+    .close-btn {
+      background: none;
+      border: none;
+      font-size: 1.5rem;
+      cursor: pointer;
+      color: #64748b;
+    }
+
+    .form-group {
+      margin-bottom: 16px;
+    }
+
+    .form-group label {
+      display: block;
+      font-size: 0.9rem;
+      font-weight: 500;
+      margin-bottom: 6px;
+      color: #334155;
+    }
+
+    .form-group input,
+    .form-group select {
+      width: 100%;
+      padding: 10px 12px;
+      border: 1px solid var(--border-color);
+      border-radius: 8px;
+      font-size: 0.95rem;
+      outline: none;
+    }
+
+    .form-group input:focus,
+    .form-group select:focus {
+      border-color: var(--primary-color);
+    }
+
+    .test-section {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: #f8fafc;
+      padding: 12px;
+      border-radius: 8px;
+      border: 1px solid var(--border-color);
+      margin-bottom: 20px;
+    }
+
+    .test-status-display {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.9rem;
+      font-weight: 500;
+    }
+
+    .btn-test {
+      background-color: #0f172a;
+      color: white;
+      border: none;
+      padding: 8px 14px;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 0.85rem;
+      transition: background 0.2s;
+    }
+
+    .btn-test:hover {
+      background-color: #334155;
+    }
+
+    .modal-footer {
+      display: flex;
+      justify-content: flex-end;
+      gap: 10px;
+    }
+
+    .btn-save {
+      background-color: var(--primary-color);
+      color: white;
+      border: none;
+      padding: 10px 20px;
+      border-radius: 8px;
+      cursor: pointer;
+      font-weight: 500;
+    }
+
+    .btn-save:hover {
+      background-color: var(--primary-hover);
+    }
+
+    @keyframes pulse {
+      0% { transform: scale(1); opacity: 1; }
+      50% { transform: scale(1.08); opacity: 0.75; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+  </style>
+</head>
+<body>
+
+  <div class="app-container">
+    <!-- 頂部導覽列 -->
+    <header>
+      <div class="header-title">
+        <span>✨ Gemini AI 助手</span>
+      </div>
+      <div class="header-controls">
+        <!-- 連線狀態燈號 -->
+        <div class="status-indicator" title="API 連線狀態">
+          <div class="status-dot" id="headerStatusDot"></div>
+          <span id="headerStatusText">未連線</span>
+        </div>
+        <!-- 右上角齒輪按鈕 -->
+        <button class="settings-btn" id="openSettingsBtn" title="API 設定">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="3"></circle>
+            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- 對話顯示區 -->
+    <div class="chat-box" id="chatBox">
+      <div class="message ai">你好！請先點擊右上角的「⚙️ 齒輪」輸入你的 Gemini API Key 並進行連線測試，測試亮綠燈後即可開始文字或語音對話。</div>
+    </div>
+
+    <!-- 底部輸入區 -->
+    <div class="input-area">
+      <!-- 語音輸入按鈕 -->
+      <button class="icon-btn mic-btn" id="micBtn" title="語音輸入">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"></path>
+          <path d="M19 10v2a7 7 0 0 1-14 0v-2"></path>
+          <line x1="12" y1="19" x2="12" y2="23"></line>
+          <line x1="8" y1="23" x2="16" y2="23"></line>
+        </svg>
+      </button>
+
+      <!-- 文字輸入框 -->
+      <textarea id="userInput" rows="1" placeholder="輸入訊息，或點擊左側麥克風說話..."></textarea>
+
+      <!-- 發送按鈕 -->
+      <button class="icon-btn send-btn" id="sendBtn" title="發送訊息">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <line x1="22" y1="2" x2="11" y2="13"></line>
+          <polygon points="22 2 15 22 11 13 2 9 22 2"></polygon>
+        </svg>
+      </button>
+    </div>
+  </div>
+
+  <!-- 設定視窗 (Modal) -->
+  <div class="modal-overlay" id="settingsModal">
+    <div class="modal">
+      <div class="modal-header">
+        <h2>API 與模型設定</h2>
+        <button class="close-btn" id="closeSettingsBtn">&times;</button>
+      </div>
+
+      <div class="form-group">
+        <label for="apiKeyInput">Gemini API Key</label>
+        <input type="password" id="apiKeyInput" placeholder="請貼上 AIzaSy 開頭的 API Key">
+      </div>
+
+      <div class="form-group">
+        <label for="modelSelect">選擇 Gemini 模型（支援付費版額度）</label>
+        <select id="modelSelect">
+          <option value="gemini-2.5-pro">Gemini 2.5 Pro（高階推理 / 複雜任務）</option>
+          <option value="gemini-2.5-flash" selected>Gemini 2.5 Flash（速度快 / 高性價比）</option>
+          <option value="gemini-2.0-flash">Gemini 2.0 Flash（穩定通用版）</option>
+        </select>
+      </div>
+
+      <!-- 連線測試與燈號區 -->
+      <div class="test-section">
+        <div class="test-status-display">
+          <div class="status-dot" id="modalStatusDot"></div>
+          <span id="modalStatusText">尚未測試連線</span>
+        </div>
+        <button type="button" class="btn-test" id="testConnBtn">測試連線</button>
+      </div>
+
+      <div class="modal-footer">
+        <button type="button" class="btn-save" id="saveSettingsBtn">儲存並關閉</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // 狀態變數
+    let apiKey = localStorage.getItem('gemini_api_key') || '';
+    let selectedModel = localStorage.getItem('gemini_model') || 'gemini-2.5-flash';
+    let chatHistory = []; // 儲存多輪對話紀錄
+
+    // DOM 元素
+    const chatBox = document.getElementById('chatBox');
+    const userInput = document.getElementById('userInput');
+    const sendBtn = document.getElementById('sendBtn');
+    const micBtn = document.getElementById('micBtn');
+
+    const settingsModal = document.getElementById('settingsModal');
+    const openSettingsBtn = document.getElementById('openSettingsBtn');
+    const closeSettingsBtn = document.getElementById('closeSettingsBtn');
+    const apiKeyInput = document.getElementById('apiKeyInput');
+    const modelSelect = document.getElementById('modelSelect');
+    const testConnBtn = document.getElementById('testConnBtn');
+    const saveSettingsBtn = document.getElementById('saveSettingsBtn');
+
+    const headerStatusDot = document.getElementById('headerStatusDot');
+    const headerStatusText = document.getElementById('headerStatusText');
+    const modalStatusDot = document.getElementById('modalStatusDot');
+    const modalStatusText = document.getElementById('modalStatusText');
+
+    // 初始化載入已儲存的設定
+    window.addEventListener('DOMContentLoaded', () => {
+      if (apiKey) {
+        apiKeyInput.value = apiKey;
+        modelSelect.value = selectedModel;
+        testConnection(true); // 自動靜默測試一次
+      }
+    });
+
+    // 更新燈號狀態函式
+    function updateStatusUI(state, message) {
+      // state: 'idle' | 'testing' | 'connected' | 'error'
+      headerStatusDot.className = 'status-dot';
+      modalStatusDot.className = 'status-dot';
+
+      if (state === 'connected') {
+        headerStatusDot.classList.add('connected');
+        modalStatusDot.classList.add('connected');
+      } else if (state === 'error') {
+        headerStatusDot.classList.add('error');
+        modalStatusDot.classList.add('error');
+      } else if (state === 'testing') {
+        headerStatusDot.classList.add('testing');
+        modalStatusDot.classList.add('testing');
+      }
+
+      headerStatusText.textContent = message;
+      modalStatusText.textContent = message;
+    }
+
+    // 開關設定視窗
+    openSettingsBtn.addEventListener('click', () => {
+      apiKeyInput.value = apiKey;
+      modelSelect.value = selectedModel;
+      settingsModal.classList.add('active');
+    });
+
+    closeSettingsBtn.addEventListener('click', () => {
+      settingsModal.classList.remove('active');
+    });
+
+    // 連線測試功能
+    async function testConnection(isAuto = false) {
+      const keyToTest = apiKeyInput.value.trim();
+      const modelToTest = modelSelect.value;
+
+      if (!keyToTest) {
+        if (!isAuto) updateStatusUI('error', '請輸入 API Key');
+        return false;
+      }
+
+      updateStatusUI('testing', '連線測試中...');
+      testConnBtn.disabled = true;
+
+      try {
+        const url = `https://generativelanguage.googleapis.com/v1beta/models/${modelToTest}:generateContent?key=${keyToTest}`;
+        const response = await fetch(url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            contents: [{ parts: [{ text: 'Hi' }] }],
+            generationConfig: { maxOutputTokens: 5 }
+          })
+        });
+
+        const data = await response.json();
+
+        if (response.ok && data.candidates) {
+          updateStatusUI('connected', '連線成功');
+          return true;
+        } else {
+          const errMsg = data.error?.message || '金鑰無效或權限不足';
+          updateStatusUI('error', '連線失敗');
+          if (!isAuto) alert(`連線失敗：${errMsg}`);
+          return false;
+        }
+      } catch (error) {
+        updateStatusUI('error', '網路錯誤');
+        if (!isAuto) alert(`網路連線異常：${error.message}`);
+        return false;
+      } finally {
+        testConnBtn.disabled = false;
+      }
+    }
+
+    testConnBtn.addEventListener('click', () => testConnection(false));
+
+    // 儲存設定
+    saveSettingsBtn.addEventListener('click', async () => {
+      apiKey = apiKeyInput.value.trim();
+      selectedModel = modelSelect.value;
+      localStorage.setItem('gemini_api_key', apiKey);
+      localStorage.setItem('gemini_model', selectedModel);
+
+      await testConnection(false);
+      settingsModal.classList.remove('active');
+    });
+
+    // 新增訊息到畫面
+    function appendMessage(role, text) {
+      const msgDiv = document.createElement('div');
+      msgDiv.className = `message ${role}`;
+      msgDiv.textContent = text;
+      chatBox.appendChild(msgDiv);
+      chatBox.scrollTop = chatBox.scrollHeight;
+      return msgDiv;
+    }
+
+    // 發送對話給 Gemini
+    async function sendMessage() {
+      const text = userInput.value.trim();
+      if (!text) return;
+
+      if (!apiKey) {
+        appendMessage('system', '⚠️ 尚未設定 API Key，請點擊右上角齒輪進行設定。');
+        settingsModal.classList.add('active');
+        return;
+      }
+
+      // 顯示使用者訊息並清空輸入框
+      appendMessage('user', text);
+      userInput.value = '';
+      userInput.style.height = 'auto';
+
+      // 加入對話歷史
+      chatHistory.push({
+        role: 'user',
+        parts: [{ text: text }]
+      });
+
+      // 顯示 AI 思考中狀態
+      const loadingMsg = appendMessage('ai', '思考中...');
+      sendBtn.disabled = true;
+
+      try {
+        const url = `https://generativelanguage.googleapis.com/v1beta/models/${selectedModel}:generateContent?key=${apiKey}`;
+        const response = await fetch(url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            contents: chatHistory
+          })
+        });
+
+        const data = await response.json();
+
+        if (response.ok && data.candidates && data.candidates[0]?.content) {
+          const aiReply = data.candidates[0].content.parts[0].text;
+          loadingMsg.textContent = aiReply;
+
+          // 將 AI 回覆存入歷史紀錄，維持上下文連貫
+          chatHistory.push({
+            role: 'model',
+            parts: [{ text: aiReply }]
+          });
+          updateStatusUI('connected', '連線成功');
+        } else {
+          const errMsg = data.error?.message || '無法取得回應';
+          loadingMsg.textContent = `❌ 錯誤：${errMsg}`;
+          chatHistory.pop(); // 移除失敗的提問
+          updateStatusUI('error', '連線異常');
+        }
+      } catch (error) {
+        loadingMsg.textContent = `❌ 網路發生錯誤：${error.message}`;
+        chatHistory.pop();
+        updateStatusUI('error', '網路錯誤');
+      } finally {
+        sendBtn.disabled = false;
+        chatBox.scrollTop = chatBox.scrollHeight;
+      }
+    }
+
+    sendBtn.addEventListener('click', sendMessage);
+
+    // 支援 Enter 發送（Shift + Enter 換行）
+    userInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' && !e.shiftKey) {
+        e.preventDefault();
+        sendMessage();
+      }
+    });
+
+    // 自動調整輸入框高度
+    userInput.addEventListener('input', function () {
+      this.style.height = 'auto';
+      this.style.height = (this.scrollHeight) + 'px';
+    });
+
+    // ================= 語音輸入功能 (Web Speech API) =================
+    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+
+    if (SpeechRecognition) {
+      const recognition = new SpeechRecognition();
+      recognition.lang = 'zh-TW'; // 設定為繁體中文
+      recognition.interimResults = false; // 僅在辨識完成後輸出結果
+      recognition.maxAlternatives = 1;
+
+      let isRecording = false;
+
+      micBtn.addEventListener('click', () => {
+        if (isRecording) {
+          recognition.stop();
+        } else {
+          recognition.start();
+        }
+      });
+
+      recognition.onstart = () => {
+        isRecording = true;
+        micBtn.classList.add('recording');
+        userInput.placeholder = '正在聆聽中，請說話...';
+      };
+
+      recognition.onresult = (event) => {
+        const transcript = event.results[0][0].transcript;
+        userInput.value += (userInput.value ? ' ' : '') + transcript;
+        userInput.dispatchEvent(new Event('input')); // 觸發高度調整
+      };
+
+      recognition.onerror = (event) => {
+        console.error('語音辨識錯誤:', event.error);
+        if (event.error === 'not-allowed') {
+          alert('請允許瀏覽器使用麥克風權限，才能進行語音輸入。');
+        }
+      };
+
+      recognition.onend = () => {
+        isRecording = false;
+        micBtn.classList.remove('recording');
+        userInput.placeholder = '輸入訊息，或點擊左側麥克風說話...';
+      };
+    } else {
+      // 若瀏覽器不支援語音辨識
+      micBtn.style.display = 'none';
+      console.warn('此瀏覽器不支援 Web Speech API 語音辨識。');
+    }
+  </script>
+</body>
+</html>
